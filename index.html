@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personel Havuzu — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:#0d1117; --surface:#161b22; --card:#1c2333; --border:#30363d; --border2:#21262d;
+    --text:#e6edf3; --muted:#7d8590; --accent:#2f81f7; --accent2:#388bfd;
+    --green:#3fb950; --green-bg:#0f2a1a; --amber:#d29922; --amber-bg:#2a1f00;
+    --red:#f85149; --red-bg:#2d1316; --purple:#a371f7; --purple-bg:#1f1535;
+    --teal:#39d353; --font:'DM Sans',sans-serif; --mono:'DM Mono',monospace;
+    --radius:10px; --shadow:0 4px 24px rgba(0,0,0,.4);
+  }
+  body { font-family:var(--font); background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden; }
+
+  /* TOPBAR */
+  .topbar { position:sticky; top:0; z-index:100; background:rgba(13,17,23,.92); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); padding:0 28px; display:flex; align-items:center; justify-content:space-between; height:60px; }
+  .topbar-left { display:flex; align-items:center; gap:14px; }
+  .logo-icon { width:34px; height:34px; border-radius:8px; background:linear-gradient(135deg,var(--accent),var(--purple)); display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
+  .logo-text { font-size:15px; font-weight:600; letter-spacing:-.3px; }
+  .logo-sub  { font-size:11px; color:var(--muted); margin-top:1px; }
+  .topbar-right { display:flex; align-items:center; gap:10px; }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:20px; font-size:12px; font-weight:500; border:1px solid; }
+  .pill-live { background:var(--green-bg); color:var(--green); border-color:#1a4a28; }
+  .dot { width:6px; height:6px; border-radius:50%; background:currentColor; animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+
+  /* BTN YENİ KAYIT */
+  .btn-new { display:inline-flex; align-items:center; gap:8px; padding:8px 18px; background:var(--accent); color:#fff; border:none; border-radius:8px; font-size:13px; font-weight:600; font-family:var(--font); cursor:pointer; transition:background .15s,transform .1s; }
+  .btn-new:hover { background:var(--accent2); transform:translateY(-1px); }
+  .btn-new:active { transform:translateY(0); }
+
+  /* LAYOUT */
+  .container { max-width:1400px; margin:0 auto; padding:28px 28px 60px; }
+
+  /* KPI */
+  .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:28px; }
+  .kpi-card { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:20px 22px; position:relative; overflow:hidden; transition:transform .15s,box-shadow .15s; cursor:default; }
+  .kpi-card:hover { transform:translateY(-2px); box-shadow:var(--shadow); }
+  .kpi-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+  .kpi-blue::before  { background:var(--accent); }
+  .kpi-green::before { background:var(--green); }
+  .kpi-amber::before { background:var(--amber); }
+  .kpi-red::before   { background:var(--red); }
+  .kpi-purple::before{ background:var(--purple); }
+  .kpi-teal::before  { background:var(--teal); }
+  .kpi-icon { font-size:22px; margin-bottom:10px; }
+  .kpi-val  { font-size:32px; font-weight:700; letter-spacing:-1px; line-height:1; }
+  .kpi-lbl  { font-size:12px; color:var(--muted); margin-top:6px; font-weight:500; text-transform:uppercase; letter-spacing:.5px; }
+
+  /* CHARTS ROW */
+  .charts-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin-bottom:28px; }
+  @media (max-width:900px) { .charts-row { grid-template-columns:1fr 1fr; } }
+  @media (max-width:600px) { .charts-row { grid-template-columns:1fr; } }
+  .panel { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:20px; }
+  .panel-title { font-size:13px; font-weight:600; margin-bottom:16px; color:var(--text); }
+  .bar-item { margin-bottom:10px; }
+  .bar-label { display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px; }
+  .bar-label span:first-child { color:var(--text); }
+  .bar-label span:last-child  { color:var(--muted); font-family:var(--mono); font-size:11px; }
+  .bar-track { height:7px; background:var(--border2); border-radius:4px; overflow:hidden; }
+  .bar-fill  { height:100%; border-radius:4px; transition:width 1s cubic-bezier(.4,0,.2,1); }
+  .stat-list { list-style:none; }
+  .stat-item { display:flex; align-items:center; justify-content:space-between; padding:9px 0; border-bottom:1px solid var(--border2); font-size:13px; }
+  .stat-item:last-child { border-bottom:none; }
+  .stat-label { display:flex; align-items:center; gap:8px; }
+  .stat-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .stat-count { font-family:var(--mono); font-size:13px; font-weight:600; }
+
+  /* FILTERS */
+  .filters-bar { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px 20px; margin-bottom:20px; display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; }
+  .filter-group { display:flex; flex-direction:column; gap:5px; min-width:140px; flex:1; }
+  .filter-label { font-size:11px; color:var(--muted); font-weight:500; text-transform:uppercase; letter-spacing:.4px; }
+  .filter-group input, .filter-group select { background:var(--surface); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:7px 10px; font-size:13px; font-family:var(--font); outline:none; transition:border-color .15s; }
+  .filter-group input:focus, .filter-group select:focus { border-color:var(--accent); }
+  .filter-group select option { background:var(--surface); }
+  .btn-reset { background:var(--border2); color:var(--muted); border:1px solid var(--border); border-radius:6px; padding:7px 16px; font-size:12px; font-family:var(--font); cursor:pointer; font-weight:500; align-self:flex-end; transition:background .15s,color .15s; }
+  .btn-reset:hover { background:var(--border); color:var(--text); }
+
+  /* TABLE */
+  .table-wrap { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+  .table-head { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--border); }
+  .section-title { font-size:14px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; }
+  .table-count { font-size:13px; color:var(--muted); }
+  .table-count strong { color:var(--text); }
+  .tbl-scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  thead { background:var(--surface); }
+  thead th { padding:11px 14px; text-align:left; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); white-space:nowrap; border-bottom:1px solid var(--border); user-select:none; cursor:pointer; }
+  thead th:hover { color:var(--text); }
+  thead th.sort-asc::after  { content:' ↑'; color:var(--accent); }
+  thead th.sort-desc::after { content:' ↓'; color:var(--accent); }
+  tbody tr { border-bottom:1px solid var(--border2); transition:background .1s; }
+  tbody tr:hover { background:rgba(47,129,247,.05); }
+  tbody tr:last-child { border-bottom:none; }
+  td { padding:11px 14px; vertical-align:middle; white-space:nowrap; }
+  .td-id    { font-family:var(--mono); font-size:12px; color:var(--muted); }
+  .td-name  { font-weight:600; white-space:nowrap; }
+  .td-phone { font-family:var(--mono); font-size:12px; color:var(--muted); }
+  .td-actions { display:flex; gap:6px; }
+  .btn-edit { background:none; border:1px solid var(--border); color:var(--muted); border-radius:5px; padding:4px 9px; font-size:11px; cursor:pointer; font-family:var(--font); transition:all .15s; }
+  .btn-edit:hover { border-color:var(--accent); color:var(--accent); background:rgba(47,129,247,.07); }
+  .btn-del  { background:none; border:1px solid var(--border); color:var(--muted); border-radius:5px; padding:4px 9px; font-size:11px; cursor:pointer; font-family:var(--font); transition:all .15s; }
+  .btn-del:hover  { border-color:var(--red); color:var(--red); background:rgba(248,81,73,.07); }
+
+  /* BADGES */
+  .badge { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:20px; font-size:11px; font-weight:600; white-space:nowrap; }
+  .badge-green  { background:var(--green-bg); color:var(--green); border:1px solid #1d4d2a; }
+  .badge-amber  { background:var(--amber-bg); color:var(--amber); border:1px solid #4a3500; }
+  .badge-red    { background:var(--red-bg); color:var(--red); border:1px solid #4d1e20; }
+  .badge-blue   { background:#0d2040; color:var(--accent); border:1px solid #1a3a6a; }
+  .badge-purple { background:var(--purple-bg); color:var(--purple); border:1px solid #3d2466; }
+  .badge-gray   { background:var(--border2); color:var(--muted); border:1px solid var(--border); }
+  .stars { color:var(--amber); font-size:12px; letter-spacing:1px; }
+  .avatar { width:30px; height:30px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; flex-shrink:0; margin-right:8px; vertical-align:middle; }
+  .av-f { background:#2d1535; color:var(--purple); }
+  .av-m { background:#0d2040; color:var(--accent); }
+
+  /* DETAIL MODAL */
+  .modal-overlay { display:none; position:fixed; inset:0; z-index:200; background:rgba(0,0,0,.7); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:24px; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:var(--card); border:1px solid var(--border); border-radius:14px; width:100%; max-width:580px; max-height:90vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,.6); animation:slideUp .2s ease; }
+  @keyframes slideUp { from{transform:translateY(20px);opacity:0} to{transform:translateY(0);opacity:1} }
+  .modal-header { padding:22px 24px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+  .modal-name { font-size:18px; font-weight:700; }
+  .modal-id   { font-size:12px; color:var(--muted); font-family:var(--mono); }
+  .modal-close { background:none; border:none; color:var(--muted); cursor:pointer; font-size:22px; line-height:1; padding:4px; transition:color .15s; }
+  .modal-close:hover { color:var(--text); }
+  .modal-body { padding:22px 24px; }
+  .modal-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .modal-field label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; margin-bottom:4px; display:block; }
+  .modal-field .val  { font-size:14px; font-weight:500; }
+  .modal-notes { margin-top:16px; padding:14px; background:var(--surface); border-radius:8px; border:1px solid var(--border); font-size:13px; color:var(--muted); line-height:1.6; }
+  .modal-notes strong { color:var(--text); display:block; margin-bottom:4px; font-size:11px; text-transform:uppercase; }
+  .modal-footer { padding:16px 24px; border-top:1px solid var(--border); display:flex; gap:10px; justify-content:flex-end; }
+  .btn-primary { background:var(--accent); color:#fff; border:none; border-radius:7px; padding:9px 20px; font-size:13px; font-weight:600; font-family:var(--font); cursor:pointer; transition:background .15s; }
+  .btn-primary:hover { background:var(--accent2); }
+  .btn-danger  { background:var(--red-bg); color:var(--red); border:1px solid #4d1e20; border-radius:7px; padding:9px 20px; font-size:13px; font-weight:600; font-family:var(--font); cursor:pointer; transition:background .15s; }
+  .btn-danger:hover { background:#3d1a1c; }
+  .btn-secondary { background:var(--border2); color:var(--muted); border:1px solid var(--border); border-radius:7px; padding:9px 20px; font-size:13px; font-weight:600; font-family:var(--font); cursor:pointer; transition:all .15s; }
+  .btn-secondary:hover { background:var(--border); color:var(--text); }
+
+  /* FORM MODAL */
+  .form-modal { max-width:720px; }
+  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .form-grid .full { grid-column:1/-1; }
+  .form-section-title { font-size:11px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; padding-bottom:10px; border-bottom:1px solid var(--border2); margin-bottom:2px; grid-column:1/-1; }
+  .form-field { display:flex; flex-direction:column; gap:6px; }
+  .form-field label { font-size:12px; font-weight:500; color:var(--muted); }
+  .form-field label span.req { color:var(--red); margin-left:2px; }
+  .form-field input,
+  .form-field select,
+  .form-field textarea {
+    background:var(--surface); border:1px solid var(--border); color:var(--text);
+    border-radius:7px; padding:9px 12px; font-size:13px; font-family:var(--font);
+    outline:none; transition:border-color .15s, box-shadow .15s;
+    width:100%;
+  }
+  .form-field input:focus,
+  .form-field select:focus,
+  .form-field textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(47,129,247,.15); }
+  .form-field input.error,
+  .form-field select.error { border-color:var(--red); }
+  .form-field textarea { resize:vertical; min-height:70px; }
+  .form-field select option { background:var(--surface); }
+  .star-picker { display:flex; gap:4px; }
+  .star-picker label { cursor:pointer; font-size:22px; color:var(--border); transition:color .1s; line-height:1; }
+  .star-picker input { display:none; }
+  .star-picker label:hover,
+  .star-picker label.active { color:var(--amber); }
+  .radio-group { display:flex; gap:12px; }
+  .radio-opt { display:flex; align-items:center; gap:6px; cursor:pointer; font-size:13px; }
+  .radio-opt input { accent-color:var(--accent); width:14px; height:14px; cursor:pointer; }
+  .form-id-preview { font-family:var(--mono); font-size:12px; color:var(--accent); background:rgba(47,129,247,.1); padding:6px 10px; border-radius:6px; border:1px solid rgba(47,129,247,.2); }
+
+  /* TOAST */
+  .toast { position:fixed; bottom:28px; right:28px; z-index:9999; display:flex; flex-direction:column; gap:8px; }
+  .toast-item { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 18px; font-size:13px; display:flex; align-items:center; gap:10px; min-width:240px; animation:toastIn .3s ease; box-shadow:var(--shadow); }
+  @keyframes toastIn { from{transform:translateX(60px);opacity:0} to{transform:translateX(0);opacity:1} }
+  .toast-success { border-left:3px solid var(--green); }
+  .toast-error   { border-left:3px solid var(--red); }
+  .toast-info    { border-left:3px solid var(--accent); }
+
+  /* CONFIRM DIALOG */
+  .confirm-box { max-width:400px; }
+  .confirm-icon { font-size:40px; text-align:center; padding:28px 0 10px; }
+  .confirm-msg  { font-size:15px; text-align:center; padding:0 24px 20px; color:var(--muted); }
+  .confirm-msg strong { color:var(--text); display:block; font-size:17px; margin-bottom:6px; }
+
+  /* PAGINATION */
+  .pagination { display:flex; align-items:center; justify-content:center; gap:6px; padding:18px 20px; border-top:1px solid var(--border); }
+  .page-btn { min-width:34px; height:34px; padding:0 10px; display:flex; align-items:center; justify-content:center; background:var(--surface); border:1px solid var(--border); color:var(--muted); border-radius:6px; font-size:13px; cursor:pointer; font-family:var(--font); transition:all .15s; }
+  .page-btn:hover   { background:var(--border); color:var(--text); }
+  .page-btn.active  { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .page-btn:disabled{ opacity:.3; cursor:default; pointer-events:none; }
+
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo-icon">👥</div>
+    <div>
+      <div class="logo-text">Personel Havuzu</div>
+      <div class="logo-sub">Yönetim Paneli</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="pill pill-live"><span class="dot"></span><span id="topbarCount">38</span> Kayıt</span>
+    <button class="btn-new" onclick="openFormModal()">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a.75.75 0 01.75.75v4.5h4.5a.75.75 0 010 1.5h-4.5v4.5a.75.75 0 01-1.5 0v-4.5h-4.5a.75.75 0 010-1.5h4.5v-4.5A.75.75 0 018 2z"/></svg>
+      Yeni Personel Ekle
+    </button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="kpi-grid" id="kpiGrid"></div>
+  <div class="charts-row">
+    <div class="panel">
+      <div class="panel-title">📍 Durum Dağılımı</div>
+      <ul class="stat-list" id="statusChart"></ul>
+    </div>
+    <div class="panel">
+      <div class="panel-title">💼 Pozisyon Dağılımı</div>
+      <div id="pozChart"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">🗺️ Lokasyon &amp; Evrak</div>
+      <ul class="stat-list" id="lokChart"></ul>
+    </div>
+  </div>
+
+  <!-- FILTERS -->
+  <div class="filters-bar">
+    <div class="filter-group">
+      <span class="filter-label">🔍 İsim Ara</span>
+      <input type="text" id="searchInput" placeholder="İsim, ID veya ilçe...">
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">📌 Durum</span>
+      <select id="durumFilter">
+        <option value="">Tümü</option>
+        <option>Aktif</option><option>Evrak Bekliyor</option>
+        <option>Aranacak</option><option>Yedek Havuz</option><option>Uygun Değil</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">💼 Pozisyon</span>
+      <select id="pozFilter">
+        <option value="">Tümü</option>
+        <option>Ofis Temizliği</option><option>Fabrika Temizliği</option>
+        <option>Mağaza Temizliği</option><option>Dış Cephe Cam</option>
+        <option>İç Cephe Cam</option><option>Taşıma/Destek</option>
+        <option>İkram Personeli</option><option>Ekip Şefi</option>
+        <option>Yedek/Joker Personel</option><option>Tümü</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">🗺️ Lokasyon</span>
+      <select id="lokFilter">
+        <option value="">Tümü</option>
+        <option>Anadolu Yakası</option><option>Avrupa Yakası</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">🌙 Gece</span>
+      <select id="geceFilter">
+        <option value="">Tümü</option>
+        <option value="Evet">Çalışabilir</option><option value="Hayır">Çalışmaz</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">📋 Evrak</span>
+      <select id="evrakFilter">
+        <option value="">Tümü</option>
+        <option>Tam</option><option>Yok</option><option>Eksik</option>
+      </select>
+    </div>
+    <button class="btn-reset" onclick="resetFilters()">↺ Sıfırla</button>
+  </div>
+
+  <!-- TABLE -->
+  <div class="table-wrap">
+    <div class="table-head">
+      <div class="section-title">Personel Listesi</div>
+      <div class="table-count"><strong id="countDisplay">38</strong> kayıt gösteriliyor</div>
+    </div>
+    <div class="tbl-scroll">
+      <table id="mainTable">
+        <thead>
+          <tr>
+            <th onclick="sortBy('Personel ID')">ID</th>
+            <th onclick="sortBy('İsim Soyisim')">İsim Soyisim</th>
+            <th onclick="sortBy('Lokasyon')">Lokasyon</th>
+            <th onclick="sortBy('İlçe/Semt')">İlçe</th>
+            <th onclick="sortBy('Pozisyon')">Pozisyon</th>
+            <th onclick="sortBy('Durum')">Durum</th>
+            <th onclick="sortBy('Evrak Durumu')">Evrak</th>
+            <th onclick="sortBy('Gece Çalışır mı?')">Gece</th>
+            <th onclick="sortBy('Müsaitlik Günleri')">Müsaitlik</th>
+            <th onclick="sortBy('Puan (1-5)')">Puan</th>
+            <th>Telefon</th>
+            <th>İşlem</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal" id="modalBox">
+    <div class="modal-header">
+      <div>
+        <div class="modal-name" id="mName"></div>
+        <div class="modal-id"   id="mId"></div>
+      </div>
+      <button class="modal-close" onclick="closeModalDirect()">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer">
+      <button class="btn-danger"    id="mBtnDel"  onclick="">🗑 Sil</button>
+      <button class="btn-primary"   id="mBtnEdit" onclick="">✏️ Düzenle</button>
+      <button class="btn-secondary" onclick="closeModalDirect()">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<!-- FORM MODAL (Yeni Ekle / Düzenle) -->
+<div class="modal-overlay" id="formOverlay" onclick="closeFormModal(event)">
+  <div class="modal form-modal" id="formBox">
+    <div class="modal-header">
+      <div>
+        <div class="modal-name" id="formTitle">Yeni Personel Ekle</div>
+        <div class="modal-id"   id="formSubtitle">Tüm alanları doldurun</div>
+      </div>
+      <button class="modal-close" onclick="closeFormModalDirect()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+
+        <div class="form-section-title">👤 Kişisel Bilgiler</div>
+
+        <div class="form-field full">
+          <label>Personel ID <span style="font-family:var(--mono);font-size:11px;color:var(--accent)">— otomatik atanır</span></label>
+          <div class="form-id-preview" id="newIdPreview">P-0039</div>
+        </div>
+
+        <div class="form-field full">
+          <label>İsim Soyisim <span class="req">*</span></label>
+          <input type="text" id="f_isim" placeholder="BÜYÜK HARF ile giriniz" oninput="this.value=this.value.toUpperCase()">
+        </div>
+
+        <div class="form-field">
+          <label>Cinsiyet</label>
+          <div class="radio-group" style="padding-top:6px">
+            <label class="radio-opt"><input type="radio" name="cinsiyet" value="Erkek" checked> Erkek</label>
+            <label class="radio-opt"><input type="radio" name="cinsiyet" value="Kadın"> Kadın</label>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label>Kan Grubu</label>
+          <select id="f_kan">
+            <option value="">— Belirtilmedi —</option>
+            <option>A Rh+</option><option>A Rh-</option>
+            <option>B Rh+</option><option>B Rh-</option>
+            <option>AB Rh+</option><option>AB Rh-</option>
+            <option>0 Rh+</option><option>0 Rh-</option>
+          </select>
+        </div>
+
+        <div class="form-section-title">📞 İletişim</div>
+
+        <div class="form-field">
+          <label>Tel No <span class="req">*</span></label>
+          <input type="tel" id="f_tel" placeholder="05XX XXX XX XX" maxlength="11">
+        </div>
+
+        <div class="form-field">
+          <label>2. Tel No</label>
+          <input type="tel" id="f_tel2" placeholder="05XX XXX XX XX" maxlength="11">
+        </div>
+
+        <div class="form-field full">
+          <label>IBAN</label>
+          <input type="text" id="f_iban" placeholder="TR__ ____ ____ ____ ____ ____ __" maxlength="32" oninput="this.value=this.value.toUpperCase()">
+        </div>
+
+        <div class="form-section-title">📍 Konum & Görev</div>
+
+        <div class="form-field">
+          <label>Lokasyon <span class="req">*</span></label>
+          <select id="f_lokasyon">
+            <option value="">— Seçin —</option>
+            <option>Anadolu Yakası</option>
+            <option>Avrupa Yakası</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label>İlçe / Semt</label>
+          <input type="text" id="f_ilce" placeholder="Kadıköy, Beşiktaş...">
+        </div>
+
+        <div class="form-field">
+          <label>Pozisyon <span class="req">*</span></label>
+          <select id="f_pozisyon">
+            <option value="">— Seçin —</option>
+            <option>Ofis Temizliği</option>
+            <option>Fabrika Temizliği</option>
+            <option>Mağaza Temizliği</option>
+            <option>Dış Cephe Cam</option>
+            <option>İç Cephe Cam</option>
+            <option>Taşıma/Destek</option>
+            <option>İkram Personeli</option>
+            <option>Ekip Şefi</option>
+            <option>Yedek/Joker Personel</option>
+            <option>Tümü</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label>Müsaitlik Günleri</label>
+          <select id="f_musaitlik">
+            <option value="">— Seçin —</option>
+            <option>Her gün</option>
+            <option>Hafta içi</option>
+            <option>Hafta sonu</option>
+            <option>Sadece gece</option>
+            <option>Sadece gündüz</option>
+            <option>Proje bazlı</option>
+            <option>Vardiyalı</option>
+            <option>Müsait değil</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label>Gece Çalışır mı?</label>
+          <div class="radio-group" style="padding-top:6px">
+            <label class="radio-opt"><input type="radio" name="gece" value="Evet"> Evet</label>
+            <label class="radio-opt"><input type="radio" name="gece" value="Hayır" checked> Hayır</label>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label>Aktif Çalışıyor mu?</label>
+          <div class="radio-group" style="padding-top:6px">
+            <label class="radio-opt"><input type="radio" name="aktif" value="Evet"> Evet</label>
+            <label class="radio-opt"><input type="radio" name="aktif" value="Hayır" checked> Hayır</label>
+          </div>
+        </div>
+
+        <div class="form-section-title">📋 Durum & Değerlendirme</div>
+
+        <div class="form-field">
+          <label>Evrak Durumu</label>
+          <select id="f_evrak">
+            <option value="">— Seçin —</option>
+            <option>Tam</option>
+            <option>Yok</option>
+            <option>Eksik</option>
+            <option>Kontrol Edilecek</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label>Durum <span class="req">*</span></label>
+          <select id="f_durum">
+            <option value="">— Seçin —</option>
+            <option>Aktif</option>
+            <option>Evrak Bekliyor</option>
+            <option>Aranacak</option>
+            <option>Yedek Havuz</option>
+            <option>Uygun Değil</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label>Kaynak</label>
+          <select id="f_kaynak">
+            <option value="">— Seçin —</option>
+            <option>Sahibinden İlan</option>
+            <option>WhatsApp Grup</option>
+            <option>Referans</option>
+            <option>Kariyer/İlan</option>
+            <option>Eski Personel</option>
+            <option>Saha Görüşmesi</option>
+            <option>Diğer</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label>Puan (1–5)</label>
+          <div class="star-picker" id="starPicker">
+            <input type="radio" name="puan" id="s0" value="">
+            <input type="radio" name="puan" id="s1" value="1">
+            <label for="s1" data-v="1">★</label>
+            <input type="radio" name="puan" id="s2" value="2">
+            <label for="s2" data-v="2">★</label>
+            <input type="radio" name="puan" id="s3" value="3">
+            <label for="s3" data-v="3">★</label>
+            <input type="radio" name="puan" id="s4" value="4">
+            <label for="s4" data-v="4">★</label>
+            <input type="radio" name="puan" id="s5" value="5">
+            <label for="s5" data-v="5">★</label>
+          </div>
+        </div>
+
+        <div class="form-field full">
+          <label>Performans Notu</label>
+          <input type="text" id="f_perf" placeholder="Kısa değerlendirme notu...">
+        </div>
+
+        <div class="form-field full">
+          <label>Notlar</label>
+          <textarea id="f_notlar" placeholder="Ek bilgiler, özel durumlar, geçmiş deneyimler..."></textarea>
+        </div>
+
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeFormModalDirect()">İptal</button>
+      <button class="btn-primary" onclick="savePersonel()">
+        <span id="saveBtnText">💾 Kaydet</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-overlay" id="confirmOverlay">
+  <div class="modal confirm-box">
+    <div class="confirm-icon">🗑️</div>
+    <div class="confirm-msg">
+      <strong id="confirmName"></strong>
+      Bu personeli silmek istediğinize emin misiniz? Bu işlem geri alınamaz.
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeConfirm()">Vazgeç</button>
+      <button class="btn-danger" onclick="confirmDelete()">Evet, Sil</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toastContainer"></div>
+
+<script>
+// ── SEED DATA ─────────────────────────────────────────────────
+const SEED = [{"Personel ID":"P-0001","İsim Soyisim":"VELİ ÇALPAN","Cinsiyet":"Erkek","Kan Grubu":"0 Rh+","Tel No":"5366573421","2. Tel No":"5454001025","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Sultanbeyli","Pozisyon":"Fabrika Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"TR__ ____ ____ ____ ____ ____ __","Evrak Durumu":"Yok","Puan (1-5)":"4","Performans Notu":"Düzenli, iletişimi iyi","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":"Deneyimli daha önce fabrika temizliği yapmış"},{"Personel ID":"P-0002","İsim Soyisim":"ASYA ENGİN","Cinsiyet":"Kadın","Kan Grubu":"0 Rh+","Tel No":"5414725835","2. Tel No":"5353369283","Lokasyon":"Avrupa Yakası","İlçe/Semt":"Sarıyer","Pozisyon":"İkram Personeli","Müsaitlik Günleri":"Proje bazlı","Gece Çalışır mı?":"Evet","Aktif Çalışıyor mu?":"Hayır","IBAN":"TR__ ____ ____ ____ ____ ____ __","Evrak Durumu":"Yok","Puan (1-5)":"3","Performans Notu":"Proje bazlı değerlendirilebilir","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":"Cumartesi, Perşembe günleri müsait."},{"Personel ID":"P-0003","İsim Soyisim":"ÖZKAN TURAN","Cinsiyet":"Erkek","Kan Grubu":"A Rh+","Tel No":"5363426750","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Ümraniye","Pozisyon":"Tümü","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0004","İsim Soyisim":"BURAK BAYRAK","Cinsiyet":"Erkek","Kan Grubu":"A Rh-","Tel No":"5050193124","2. Tel No":"5300725673","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Beykoz","Pozisyon":"Tümü","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":"Temizlik işlerinde değerlendirilebilir."},{"Personel ID":"P-0005","İsim Soyisim":"BÜLENT GÖKMEN","Cinsiyet":"Erkek","Kan Grubu":"A Rh+","Tel No":"5442038775","2. Tel No":"5445839645","Lokasyon":"Avrupa Yakası","İlçe/Semt":"Kağıthane","Pozisyon":"Tümü","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Evet","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":"Karı-koca beraber çalışabilirler"},{"Personel ID":"P-0006","İsim Soyisim":"EMİNE GÖKMEN","Cinsiyet":"Kadın","Kan Grubu":"0 Rh-","Tel No":"5445839645","2. Tel No":"5442038775","Lokasyon":"Avrupa Yakası","İlçe/Semt":"Kağıthane","Pozisyon":"Tümü","Müsaitlik Günleri":"Hafta sonu","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Evet","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":"Sadece hafta sonu ve özel günlerde çalışabiliyor."},{"Personel ID":"P-0007","İsim Soyisim":"MİHRİBAN OCAK","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5514979709","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Üsküdar","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"TR08 0006 2001 5930 0006 6787 25","Evrak Durumu":"Tam","Puan (1-5)":"","Performans Notu":"Proje bazlı değerlendirilebilir","Kaynak":"WhatsApp Grup","Durum":"Aktif","Notlar":""},{"Personel ID":"P-0008","İsim Soyisim":"REŞAT TÜTÜNCÜ","Cinsiyet":"Erkek","Kan Grubu":"0 Rh+","Tel No":"5349761228","2. Tel No":"5321332489","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Üsküdar","Pozisyon":"Tümü","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":"Aktif olarak her gün çalışabilir"},{"Personel ID":"P-0009","İsim Soyisim":"EMİRHAN DEDE","Cinsiyet":"Erkek","Kan Grubu":"0 Rh+","Tel No":"5524606499","2. Tel No":"5398234512","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Ümraniye","Pozisyon":"Taşıma/Destek","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"TR130006701000000028204748","Evrak Durumu":"Tam","Puan (1-5)":"","Performans Notu":"Proje bazlı değerlendirilebilir","Kaynak":"Sahibinden İlan","Durum":"Aktif","Notlar":"Aktif olarak her gün çalışabilir"},{"Personel ID":"P-0010","İsim Soyisim":"ZEYNEP DİNÇER","Cinsiyet":"Kadın","Kan Grubu":"A Rh+","Tel No":"5398684424","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Beykoz","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"TR 630006200109400006698175","Evrak Durumu":"Tam","Puan (1-5)":"","Performans Notu":"Proje bazlı değerlendirilebilir","Kaynak":"WhatsApp Grup","Durum":"Aktif","Notlar":"Aktif olarak her gün çalışabilir"},{"Personel ID":"P-0011","İsim Soyisim":"SİNEM GICIK","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5423402841","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Ataşehir","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"Proje bazlı değerlendirilebilir","Kaynak":"WhatsApp Grup","Durum":"Evrak Bekliyor","Notlar":"Aktif olarak her gün çalışabilir"},{"Personel ID":"P-0012","İsim Soyisim":"SEVGİ HANIM","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5423627536","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Ataşehir","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"Proje bazlı değerlendirilebilir","Kaynak":"WhatsApp Grup","Durum":"Evrak Bekliyor","Notlar":"Aktif olarak her gün çalışabilir"},{"Personel ID":"P-0013","İsim Soyisim":"HAKTAN EFTEKİN","Cinsiyet":"Erkek","Kan Grubu":"","Tel No":"5428903611","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Kadıköy","Pozisyon":"Tümü","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"TR14 0006 7010 0000 0096 5946 77","Evrak Durumu":"Tam","Puan (1-5)":"","Performans Notu":"Düzenli, iletişimi iyi","Kaynak":"Sahibinden İlan","Durum":"Aktif","Notlar":"Aktif olarak her gün çalışabilir"},{"Personel ID":"P-0014","İsim Soyisim":"OLCAY TANRIVERDİ","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5358406729","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Maltepe","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"TR61 0001 5001 5800 7307 9427 60","Evrak Durumu":"Tam","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Aktif","Notlar":"Aktif olarak her gün çalışabilir"},{"Personel ID":"P-0015","İsim Soyisim":"SEVAL IŞIK","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5464312799","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Maltepe","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":"BAYRAMA KADAR MÜSAİT"},{"Personel ID":"P-0016","İsim Soyisim":"OZAN AKDAĞ","Cinsiyet":"Erkek","Kan Grubu":"","Tel No":"5345903004","2. Tel No":"","Lokasyon":"Avrupa Yakası","İlçe/Semt":"Beylikdüzü","Pozisyon":"Taşıma/Destek","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0017","İsim Soyisim":"OZAN AKDAĞ","Cinsiyet":"Erkek","Kan Grubu":"","Tel No":"5345903004","2. Tel No":"","Lokasyon":"Avrupa Yakası","İlçe/Semt":"Beylikdüzü","Pozisyon":"İkram Personeli","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0018","İsim Soyisim":"ZELİHA AYDOĞDU","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5442083458","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Pendik","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"TR89 0006 2000 7580 0006 8767 03","Evrak Durumu":"Tam","Puan (1-5)":"","Performans Notu":"","Kaynak":"Diğer","Durum":"Aktif","Notlar":""},{"Personel ID":"P-0019","İsim Soyisim":"DİLEK SÖYÜNMEZ","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5372438452","2. Tel No":"","Lokasyon":"Avrupa Yakası","İlçe/Semt":"Beylikdüzü","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0020","İsim Soyisim":"YUSUF GÜL","Cinsiyet":"Erkek","Kan Grubu":"","Tel No":"5356514702","2. Tel No":"","Lokasyon":"Avrupa Yakası","İlçe/Semt":"Küçükçekmece","Pozisyon":"Tümü","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0021","İsim Soyisim":"HİCRAN KABADAYI","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5515633863","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Kartal","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Hafta sonu","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Diğer","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0022","İsim Soyisim":"MELİKE AYDOĞAN","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5556894721","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Pendik","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0023","İsim Soyisim":"ASENA FİGEN EYİMOGLU","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5421054250","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Kadıköy","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0024","İsim Soyisim":"ELİF HANIM","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5073098219","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Ataşehir","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Hafta sonu","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Evet","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0025","İsim Soyisim":"SERGEN USTA","Cinsiyet":"Erkek","Kan Grubu":"","Tel No":"5312151459","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Ümraniye","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0026","İsim Soyisim":"SİBEL KISACIK","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5304117059","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Kartal","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0027","İsim Soyisim":"KADİR ÖZMEN","Cinsiyet":"Erkek","Kan Grubu":"","Tel No":"5467862079","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Sultanbeyli","Pozisyon":"Tümü","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0028","İsim Soyisim":"AYŞE HANIM","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5352779328","2. Tel No":"","Lokasyon":"Avrupa Yakası","İlçe/Semt":"Esenyurt","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0029","İsim Soyisim":"BERİVAN ARSLAN","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5538966580","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Ataşehir","Pozisyon":"Tümü","Müsaitlik Günleri":"Sadece gece","Gece Çalışır mı?":"Evet","Aktif Çalışıyor mu?":"Evet","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"WhatsApp Grup","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0030","İsim Soyisim":"ÖZLEM HANIM","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5019334734","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Kadıköy","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"WhatsApp Grup","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0031","İsim Soyisim":"YAPRAK AYDOĞAN","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5340172495","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Kadıköy","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"WhatsApp Grup","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0032","İsim Soyisim":"FEVZİ PALAZ","Cinsiyet":"Erkek","Kan Grubu":"","Tel No":"5443505626","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Ümraniye","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Sadece gece","Gece Çalışır mı?":"Evet","Aktif Çalışıyor mu?":"Evet","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"WhatsApp Grup","Durum":"Evrak Bekliyor","Notlar":"TEB OP. MERK. DAHA ÖNCE GÖREV YAPMIŞ"},{"Personel ID":"P-0033","İsim Soyisim":"BURAK BEY","Cinsiyet":"Erkek","Kan Grubu":"","Tel No":"5544910931","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Üsküdar","Pozisyon":"Tümü","Müsaitlik Günleri":"Sadece gece","Gece Çalışır mı?":"Evet","Aktif Çalışıyor mu?":"Evet","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"WhatsApp Grup","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0034","İsim Soyisim":"ŞÜKRAN HANIM","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5375984232","2. Tel No":"","Lokasyon":"Avrupa Yakası","İlçe/Semt":"Bağcılar","Pozisyon":"Ofis Temizliği","Müsaitlik Günleri":"Sadece gece","Gece Çalışır mı?":"Evet","Aktif Çalışıyor mu?":"Evet","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"WhatsApp Grup","Durum":"Evrak Bekliyor","Notlar":""},{"Personel ID":"P-0035","İsim Soyisim":"CUMALİ BEY","Cinsiyet":"Erkek","Kan Grubu":"","Tel No":"5435703065","2. Tel No":"","Lokasyon":"Avrupa Yakası","İlçe/Semt":"Beylikdüzü","Pozisyon":"Dış Cephe Cam","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Evet","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"WhatsApp Grup","Durum":"Evrak Bekliyor","Notlar":"İÇ/DIŞ CEPHE CAM TEMİZLİĞİ"},{"Personel ID":"P-0036","İsim Soyisim":"NİHAL YALDIRAK","Cinsiyet":"Kadın","Kan Grubu":"","Tel No":"5521696762","2. Tel No":"","Lokasyon":"Avrupa Yakası","İlçe/Semt":"Şişli","Pozisyon":"Dış Cephe Cam","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Evet","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"WhatsApp Grup","Durum":"Evrak Bekliyor","Notlar":"İÇ/DIŞ CEPHE CAM TEMİZLİĞİ"},{"Personel ID":"P-0037","İsim Soyisim":"RAMAZAN BEY","Cinsiyet":"Erkek","Kan Grubu":"","Tel No":"5522196937","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Sancaktepe","Pozisyon":"Dış Cephe Cam","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Evet","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"WhatsApp Grup","Durum":"Evrak Bekliyor","Notlar":"İÇ/DIŞ CEPHE CAM TEMİZLİĞİ"},{"Personel ID":"P-0038","İsim Soyisim":"İSMAİL TOPBAŞ","Cinsiyet":"Erkek","Kan Grubu":"","Tel No":"5376972143","2. Tel No":"","Lokasyon":"Anadolu Yakası","İlçe/Semt":"Maltepe","Pozisyon":"Tümü","Müsaitlik Günleri":"Her gün","Gece Çalışır mı?":"Hayır","Aktif Çalışıyor mu?":"Hayır","IBAN":"","Evrak Durumu":"Yok","Puan (1-5)":"","Performans Notu":"","Kaynak":"Sahibinden İlan","Durum":"Evrak Bekliyor","Notlar":""}];
+
+// ── STATE ─────────────────────────────────────────────────────
+const LS_KEY = 'personelHavuzu_v2';
+let DATA = loadData();
+let filtered = [...DATA];
+let sortKey = '', sortDir = 1;
+let page = 1;
+const PER_PAGE = 15;
+let editingId = null;
+let pendingDeleteId = null;
+
+function loadData() {
+  try {
+    const s = localStorage.getItem(LS_KEY);
+    return s ? JSON.parse(s) : [...SEED];
+  } catch { return [...SEED]; }
+}
+function saveData() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(DATA)); } catch {}
+}
+function nextId() {
+  const nums = DATA.map(r => parseInt(r['Personel ID'].replace('P-',''))).filter(n=>!isNaN(n));
+  const max = nums.length ? Math.max(...nums) : 0;
+  return 'P-' + String(max+1).padStart(4,'0');
+}
+
+// ── HELPERS ────────────────────────────────────────────────────
+function count(field, val) { return DATA.filter(r=>r[field]===val).length; }
+function durumBadge(d) {
+  const m = {'Aktif':'<span class="badge badge-green">✓ Aktif</span>','Evrak Bekliyor':'<span class="badge badge-amber">⏳ Evrak</span>','Aranacak':'<span class="badge badge-blue">📞 Aranacak</span>','Uygun Değil':'<span class="badge badge-red">✗ Uygun Değil</span>','Yedek Havuz':'<span class="badge badge-purple">💾 Yedek</span>'};
+  return m[d] || `<span class="badge badge-gray">${d||'—'}</span>`;
+}
+function evrakBadge(e) {
+  if(e==='Tam')   return '<span class="badge badge-green">✓ Tam</span>';
+  if(e==='Yok')   return '<span class="badge badge-red">✗ Yok</span>';
+  if(e==='Eksik') return '<span class="badge badge-amber">⚠ Eksik</span>';
+  return `<span class="badge badge-gray">${e||'—'}</span>`;
+}
+function geceBadge(v) { return v==='Evet'?'<span class="badge badge-purple">🌙 Evet</span>':'<span class="badge badge-gray">—</span>'; }
+function stars(p) {
+  if(!p) return '<span style="color:var(--border)">—</span>';
+  const n=parseInt(p);
+  return `<span class="stars">${'★'.repeat(n)}<span style="color:var(--border2)">${'★'.repeat(5-n)}</span></span>`;
+}
+function initials(name) { const p=name.trim().split(' '); return (p[0][0]+(p[1]?p[1][0]:'')).toUpperCase(); }
+function fmtPhone(p) {
+  if(!p) return '—';
+  const s=String(p).replace(/\D/g,'');
+  if(s.length===10) return `0${s.slice(0,3)} ${s.slice(3,6)} ${s.slice(6,8)} ${s.slice(8)}`;
+  return p;
+}
+function toast(msg, type='success') {
+  const c = document.getElementById('toastContainer');
+  const d = document.createElement('div');
+  d.className = `toast-item toast-${type}`;
+  d.innerHTML = (type==='success'?'✓':type==='error'?'✗':'ℹ')+` ${msg}`;
+  c.appendChild(d);
+  setTimeout(()=>d.remove(), 3500);
+}
+
+// ── KPI ────────────────────────────────────────────────────────
+function buildKPI() {
+  const puanlar = DATA.map(r=>parseFloat(r['Puan (1-5)'])).filter(v=>!isNaN(v));
+  const avgPuan = puanlar.length?(puanlar.reduce((a,b)=>a+b,0)/puanlar.length).toFixed(1):'—';
+  const cards = [
+    {icon:'👥',val:DATA.length,lbl:'Toplam Personel',cls:'kpi-blue'},
+    {icon:'✅',val:count('Durum','Aktif'),lbl:'Aktif Personel',cls:'kpi-green'},
+    {icon:'⏳',val:count('Durum','Evrak Bekliyor'),lbl:'Evrak Bekliyor',cls:'kpi-amber'},
+    {icon:'📋',val:count('Evrak Durumu','Tam'),lbl:'Evrakı Tam',cls:'kpi-teal'},
+    {icon:'🌙',val:count('Gece Çalışır mı?','Evet'),lbl:'Gece Çalışabilir',cls:'kpi-purple'},
+    {icon:'⭐',val:avgPuan,lbl:'Ort. Puan',cls:'kpi-blue'},
+  ];
+  document.getElementById('kpiGrid').innerHTML = cards.map(c=>`<div class="kpi-card ${c.cls}"><div class="kpi-icon">${c.icon}</div><div class="kpi-val">${c.val}</div><div class="kpi-lbl">${c.lbl}</div></div>`).join('');
+  document.getElementById('topbarCount').textContent = DATA.length;
+}
+
+function buildCharts() {
+  const durumlar = [
+    {label:'Aktif',val:count('Durum','Aktif'),color:'#3fb950'},
+    {label:'Evrak Bekliyor',val:count('Durum','Evrak Bekliyor'),color:'#d29922'},
+    {label:'Aranacak',val:count('Durum','Aranacak'),color:'#2f81f7'},
+    {label:'Yedek Havuz',val:count('Durum','Yedek Havuz'),color:'#a371f7'},
+    {label:'Uygun Değil',val:count('Durum','Uygun Değil'),color:'#f85149'},
+  ];
+  document.getElementById('statusChart').innerHTML = durumlar.map(d=>`<li class="stat-item"><div class="stat-label"><span class="stat-dot" style="background:${d.color}"></span>${d.label}</div><span class="stat-count" style="color:${d.color}">${d.val}</span></li>`).join('');
+
+  const pozlar = [
+    {label:'Ofis Temizliği',key:'Ofis Temizliği',color:'#2f81f7'},
+    {label:'Tümü',key:'Tümü',color:'#388bfd'},
+    {label:'Dış Cephe Cam',key:'Dış Cephe Cam',color:'#a371f7'},
+    {label:'Taşıma/Destek',key:'Taşıma/Destek',color:'#3fb950'},
+    {label:'İkram Personeli',key:'İkram Personeli',color:'#d29922'},
+    {label:'Fabrika Temizliği',key:'Fabrika Temizliği',color:'#f85149'},
+  ];
+  const maxP = Math.max(...pozlar.map(p=>count('Pozisyon',p.key)),1);
+  document.getElementById('pozChart').innerHTML = pozlar.map(p=>{
+    const n=count('Pozisyon',p.key), pct=Math.round(n/maxP*100);
+    return `<div class="bar-item"><div class="bar-label"><span>${p.label}</span><span>${n}</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${p.color}"></div></div></div>`;
+  }).join('');
+
+  const lokItems = [
+    {label:'Anadolu Yakası',val:count('Lokasyon','Anadolu Yakası'),color:'#2f81f7'},
+    {label:'Avrupa Yakası',val:count('Lokasyon','Avrupa Yakası'),color:'#3fb950'},
+    {label:'Evrak Tam',val:count('Evrak Durumu','Tam'),color:'#39d353'},
+    {label:'Evrak Yok',val:count('Evrak Durumu','Yok'),color:'#f85149'},
+    {label:'Kadın',val:count('Cinsiyet','Kadın'),color:'#a371f7'},
+    {label:'Erkek',val:count('Cinsiyet','Erkek'),color:'#388bfd'},
+  ];
+  document.getElementById('lokChart').innerHTML = lokItems.map(d=>`<li class="stat-item"><div class="stat-label"><span class="stat-dot" style="background:${d.color}"></span>${d.label}</div><span class="stat-count" style="color:${d.color}">${d.val}</span></li>`).join('');
+}
+
+function refreshAll() { buildKPI(); buildCharts(); applyFilters(); }
+
+// ── FILTER & SORT ──────────────────────────────────────────────
+function applyFilters() {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const durum  = document.getElementById('durumFilter').value;
+  const poz    = document.getElementById('pozFilter').value;
+  const lok    = document.getElementById('lokFilter').value;
+  const gece   = document.getElementById('geceFilter').value;
+  const evrak  = document.getElementById('evrakFilter').value;
+  filtered = DATA.filter(r => {
+    if(search && !r['İsim Soyisim'].toLowerCase().includes(search) && !r['Personel ID'].toLowerCase().includes(search) && !(r['İlçe/Semt']||'').toLowerCase().includes(search)) return false;
+    if(durum && r['Durum']!==durum) return false;
+    if(poz   && r['Pozisyon']!==poz) return false;
+    if(lok   && r['Lokasyon']!==lok) return false;
+    if(gece  && r['Gece Çalışır mı?']!==gece) return false;
+    if(evrak && r['Evrak Durumu']!==evrak) return false;
+    return true;
+  });
+  if(sortKey) filtered.sort((a,b)=>{ const av=a[sortKey]||'',bv=b[sortKey]||''; return av<bv?-sortDir:av>bv?sortDir:0; });
+  page=1; renderTable();
+}
+function resetFilters() {
+  ['searchInput','durumFilter','pozFilter','lokFilter','geceFilter','evrakFilter'].forEach(id=>document.getElementById(id).value='');
+  filtered=[...DATA]; page=1; renderTable();
+}
+function sortBy(key) {
+  if(sortKey===key) sortDir*=-1; else{sortKey=key;sortDir=1;}
+  document.querySelectorAll('thead th').forEach(th=>{th.classList.remove('sort-asc','sort-desc');});
+  const ths = document.querySelectorAll('thead th');
+  ths.forEach(th=>{ if(th.getAttribute('onclick')===`sortBy('${key}')`) th.classList.add(sortDir===1?'sort-asc':'sort-desc'); });
+  applyFilters();
+}
+
+// ── TABLE ──────────────────────────────────────────────────────
+function renderTable() {
+  const start=(page-1)*PER_PAGE;
+  const slice=filtered.slice(start,start+PER_PAGE);
+  document.getElementById('countDisplay').textContent=filtered.length;
+  document.getElementById('tableBody').innerHTML=slice.map(r=>{
+    const av=r['Cinsiyet']==='Kadın'?'av-f':'av-m';
+    const idx=DATA.indexOf(r);
+    return `<tr>
+      <td class="td-id" onclick="openModal(${idx})" style="cursor:pointer">${r['Personel ID']}</td>
+      <td class="td-name" onclick="openModal(${idx})" style="cursor:pointer"><span class="avatar ${av}">${initials(r['İsim Soyisim'])}</span>${r['İsim Soyisim']}</td>
+      <td onclick="openModal(${idx})" style="cursor:pointer;font-size:11px;color:var(--muted)">${r['Lokasyon']}</td>
+      <td onclick="openModal(${idx})" style="cursor:pointer;color:var(--muted);font-size:12px">${r['İlçe/Semt']||'—'}</td>
+      <td onclick="openModal(${idx})" style="cursor:pointer">${r['Pozisyon']||'—'}</td>
+      <td onclick="openModal(${idx})" style="cursor:pointer">${durumBadge(r['Durum'])}</td>
+      <td onclick="openModal(${idx})" style="cursor:pointer">${evrakBadge(r['Evrak Durumu'])}</td>
+      <td onclick="openModal(${idx})" style="cursor:pointer">${geceBadge(r['Gece Çalışır mı?'])}</td>
+      <td onclick="openModal(${idx})" style="cursor:pointer;font-size:12px;color:var(--muted)">${r['Müsaitlik Günleri']||'—'}</td>
+      <td onclick="openModal(${idx})" style="cursor:pointer">${stars(r['Puan (1-5)'])}</td>
+      <td class="td-phone">${fmtPhone(r['Tel No'])}</td>
+      <td><div class="td-actions">
+        <button class="btn-edit" onclick="openFormModal('${r['Personel ID']}')">✏️</button>
+        <button class="btn-del"  onclick="askDelete('${r['Personel ID']}')">🗑</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+  renderPagination();
+}
+function renderPagination() {
+  const total=Math.ceil(filtered.length/PER_PAGE);
+  if(total<=1){document.getElementById('pagination').innerHTML='';return;}
+  let html=`<button class="page-btn" onclick="goPage(${page-1})" ${page===1?'disabled':''}>‹</button>`;
+  for(let i=1;i<=total;i++){
+    if(i===1||i===total||Math.abs(i-page)<=1) html+=`<button class="page-btn ${i===page?'active':''}" onclick="goPage(${i})">${i}</button>`;
+    else if(Math.abs(i-page)===2) html+=`<span style="color:var(--muted);padding:0 4px">…</span>`;
+  }
+  html+=`<button class="page-btn" onclick="goPage(${page+1})" ${page===total?'disabled':''}>›</button>`;
+  document.getElementById('pagination').innerHTML=html;
+}
+function goPage(p){page=p;renderTable();}
+
+// ── DETAIL MODAL ───────────────────────────────────────────────
+function openModal(idx) {
+  const r=DATA[idx];
+  document.getElementById('mName').textContent=r['İsim Soyisim'];
+  document.getElementById('mId').textContent=r['Personel ID']+' · '+(r['Cinsiyet']||'')+(r['Kan Grubu']?' · '+r['Kan Grubu']:'');
+  const fields=[
+    ['Lokasyon',r['Lokasyon']],['İlçe/Semt',r['İlçe/Semt']],
+    ['Pozisyon',r['Pozisyon']],['Durum',durumBadge(r['Durum'])],
+    ['Evrak Durumu',evrakBadge(r['Evrak Durumu'])],['Müsaitlik',r['Müsaitlik Günleri']],
+    ['Gece Çalışır mı?',geceBadge(r['Gece Çalışır mı?'])],
+    ['Aktif Çalışıyor',r['Aktif Çalışıyor mu?']==='Evet'?'<span class="badge badge-green">Evet</span>':'<span class="badge badge-gray">Hayır</span>'],
+    ['Kaynak',r['Kaynak']||'—'],['Puan',stars(r['Puan (1-5)'])],
+  ];
+  let body='<div class="modal-grid">'+fields.map(([l,v])=>`<div class="modal-field"><label>${l}</label><div class="val">${v||'—'}</div></div>`).join('')+'</div>';
+  if(r['Performans Notu']) body+=`<div class="modal-notes" style="margin-top:14px"><strong>Performans Notu</strong>${r['Performans Notu']}</div>`;
+  body+=`<div class="modal-notes" style="margin-top:12px"><strong>İletişim</strong><div style="display:flex;gap:24px;flex-wrap:wrap"><div>📞 ${fmtPhone(r['Tel No'])}</div>${r['2. Tel No']?`<div>📞 ${fmtPhone(r['2. Tel No'])}</div>`:''}</div>${r['IBAN']&&!r['IBAN'].includes('__')?`<div style="margin-top:6px;font-family:var(--mono);font-size:12px">🏦 ${r['IBAN']}</div>`:''}</div>`;
+  if(r['Notlar']) body+=`<div class="modal-notes" style="margin-top:12px"><strong>Notlar</strong>${r['Notlar']}</div>`;
+  document.getElementById('modalBody').innerHTML=body;
+  document.getElementById('mBtnEdit').onclick=()=>{closeModalDirect();openFormModal(r['Personel ID']);};
+  document.getElementById('mBtnDel').onclick=()=>{closeModalDirect();askDelete(r['Personel ID']);};
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function closeModal(e){if(e.target===document.getElementById('modalOverlay'))closeModalDirect();}
+function closeModalDirect(){document.getElementById('modalOverlay').classList.remove('open');}
+
+// ── FORM MODAL ─────────────────────────────────────────────────
+function openFormModal(pid) {
+  editingId = pid || null;
+  const isEdit = !!pid;
+  document.getElementById('formTitle').textContent = isEdit ? '✏️ Personel Düzenle' : '➕ Yeni Personel Ekle';
+  document.getElementById('saveBtnText').textContent = isEdit ? '💾 Güncelle' : '💾 Kaydet';
+
+  // reset
+  document.getElementById('f_isim').value='';
+  document.getElementById('f_kan').value='';
+  document.getElementById('f_tel').value='';
+  document.getElementById('f_tel2').value='';
+  document.getElementById('f_iban').value='';
+  document.getElementById('f_lokasyon').value='';
+  document.getElementById('f_ilce').value='';
+  document.getElementById('f_pozisyon').value='';
+  document.getElementById('f_musaitlik').value='';
+  document.getElementById('f_evrak').value='';
+  document.getElementById('f_durum').value='';
+  document.getElementById('f_kaynak').value='';
+  document.getElementById('f_perf').value='';
+  document.getElementById('f_notlar').value='';
+  document.querySelectorAll('input[name="cinsiyet"]')[0].checked=true;
+  document.querySelectorAll('input[name="gece"]')[1].checked=true;
+  document.querySelectorAll('input[name="aktif"]')[1].checked=true;
+  document.querySelectorAll('input[name="puan"]').forEach(i=>i.checked=false);
+  document.querySelectorAll('#starPicker label').forEach(l=>l.classList.remove('active'));
+
+  if(isEdit) {
+    const r=DATA.find(x=>x['Personel ID']===pid);
+    if(!r) return;
+    document.getElementById('newIdPreview').textContent=r['Personel ID'];
+    document.getElementById('formSubtitle').textContent='Bilgileri güncelleyip kaydedin';
+    document.getElementById('f_isim').value=r['İsim Soyisim']||'';
+    document.getElementById('f_kan').value=r['Kan Grubu']||'';
+    document.getElementById('f_tel').value=r['Tel No']||'';
+    document.getElementById('f_tel2').value=r['2. Tel No']||'';
+    document.getElementById('f_iban').value=r['IBAN']&&!r['IBAN'].includes('__')?r['IBAN']:'';
+    document.getElementById('f_lokasyon').value=r['Lokasyon']||'';
+    document.getElementById('f_ilce').value=r['İlçe/Semt']||'';
+    document.getElementById('f_pozisyon').value=r['Pozisyon']||'';
+    document.getElementById('f_musaitlik').value=r['Müsaitlik Günleri']||'';
+    document.getElementById('f_evrak').value=r['Evrak Durumu']||'';
+    document.getElementById('f_durum').value=r['Durum']||'';
+    document.getElementById('f_kaynak').value=r['Kaynak']||'';
+    document.getElementById('f_perf').value=r['Performans Notu']||'';
+    document.getElementById('f_notlar').value=r['Notlar']||'';
+    document.querySelectorAll('input[name="cinsiyet"]').forEach(i=>{ if(i.value===r['Cinsiyet']) i.checked=true; });
+    document.querySelectorAll('input[name="gece"]').forEach(i=>{ if(i.value===r['Gece Çalışır mı?']) i.checked=true; });
+    document.querySelectorAll('input[name="aktif"]').forEach(i=>{ if(i.value===r['Aktif Çalışıyor mu?']) i.checked=true; });
+    if(r['Puan (1-5)']) {
+      const pv=r['Puan (1-5)'].toString();
+      const radio=document.querySelector(`input[name="puan"][value="${pv}"]`);
+      if(radio) radio.checked=true;
+      const n=parseInt(pv);
+      document.querySelectorAll('#starPicker label').forEach(l=>{ if(parseInt(l.dataset.v)<=n) l.classList.add('active'); });
+    }
+  } else {
+    const nid=nextId();
+    document.getElementById('newIdPreview').textContent=nid;
+    document.getElementById('formSubtitle').textContent='Tüm zorunlu alanları doldurun';
+  }
+
+  // clear errors
+  document.querySelectorAll('.form-field input.error, .form-field select.error').forEach(el=>el.classList.remove('error'));
+
+  document.getElementById('formOverlay').classList.add('open');
+  setTimeout(()=>document.getElementById('f_isim').focus(),100);
+}
+
+function closeFormModal(e){if(e.target===document.getElementById('formOverlay'))closeFormModalDirect();}
+function closeFormModalDirect(){document.getElementById('formOverlay').classList.remove('open');}
+
+function savePersonel() {
+  // Validate
+  let ok=true;
+  const req = [['f_isim','İsim Soyisim'],['f_lokasyon','Lokasyon'],['f_pozisyon','Pozisyon'],['f_durum','Durum'],['f_tel','Tel No']];
+  req.forEach(([id,name])=>{
+    const el=document.getElementById(id);
+    if(!el.value.trim()){el.classList.add('error');ok=false;} else el.classList.remove('error');
+  });
+  if(!ok){toast('Zorunlu alanları doldurun!','error');return;}
+
+  const puan=document.querySelector('input[name="puan"]:checked');
+  const record = {
+    'Personel ID': editingId||nextId(),
+    'İsim Soyisim': document.getElementById('f_isim').value.trim(),
+    'Cinsiyet': document.querySelector('input[name="cinsiyet"]:checked')?.value||'',
+    'Kan Grubu': document.getElementById('f_kan').value,
+    'Tel No': document.getElementById('f_tel').value.trim(),
+    '2. Tel No': document.getElementById('f_tel2').value.trim(),
+    'Lokasyon': document.getElementById('f_lokasyon').value,
+    'İlçe/Semt': document.getElementById('f_ilce').value.trim(),
+    'Pozisyon': document.getElementById('f_pozisyon').value,
+    'Müsaitlik Günleri': document.getElementById('f_musaitlik').value,
+    'Gece Çalışır mı?': document.querySelector('input[name="gece"]:checked')?.value||'Hayır',
+    'Aktif Çalışıyor mu?': document.querySelector('input[name="aktif"]:checked')?.value||'Hayır',
+    'IBAN': document.getElementById('f_iban').value.trim(),
+    'Evrak Durumu': document.getElementById('f_evrak').value,
+    'Puan (1-5)': puan?puan.value:'',
+    'Performans Notu': document.getElementById('f_perf').value.trim(),
+    'Kaynak': document.getElementById('f_kaynak').value,
+    'Durum': document.getElementById('f_durum').value,
+    'Notlar': document.getElementById('f_notlar').value.trim(),
+  };
+
+  if(editingId) {
+    const idx=DATA.findIndex(r=>r['Personel ID']===editingId);
+    if(idx>-1) DATA[idx]=record;
+    toast(`${record['İsim Soyisim']} güncellendi.`,'success');
+  } else {
+    DATA.push(record);
+    toast(`${record['İsim Soyisim']} eklendi!`,'success');
+  }
+
+  saveData();
+  closeFormModalDirect();
+  filtered=[...DATA];
+  refreshAll();
+}
+
+// ── DELETE ─────────────────────────────────────────────────────
+function askDelete(pid) {
+  pendingDeleteId=pid;
+  const r=DATA.find(x=>x['Personel ID']===pid);
+  document.getElementById('confirmName').textContent=(r?r['İsim Soyisim']+' ('+pid+')':pid);
+  document.getElementById('confirmOverlay').classList.add('open');
+}
+function closeConfirm(){document.getElementById('confirmOverlay').classList.remove('open');pendingDeleteId=null;}
+function confirmDelete() {
+  if(!pendingDeleteId) return;
+  const r=DATA.find(x=>x['Personel ID']===pendingDeleteId);
+  DATA=DATA.filter(x=>x['Personel ID']!==pendingDeleteId);
+  saveData();
+  closeConfirm();
+  filtered=[...DATA];
+  toast(`${r?r['İsim Soyisim']:pendingDeleteId} silindi.`,'info');
+  refreshAll();
+}
+
+// ── STAR PICKER ────────────────────────────────────────────────
+document.querySelectorAll('#starPicker label').forEach(lbl=>{
+  lbl.addEventListener('click',()=>{
+    const n=parseInt(lbl.dataset.v);
+    document.querySelectorAll('#starPicker label').forEach(l=>{
+      l.classList.toggle('active', parseInt(l.dataset.v)<=n);
+    });
+  });
+  lbl.addEventListener('mouseover',()=>{
+    const n=parseInt(lbl.dataset.v);
+    document.querySelectorAll('#starPicker label').forEach(l=>{ l.style.color=parseInt(l.dataset.v)<=n?'var(--amber)':'var(--border)'; });
+  });
+  lbl.addEventListener('mouseout',()=>{
+    document.querySelectorAll('#starPicker label').forEach(l=>{ l.style.color=l.classList.contains('active')?'var(--amber)':'var(--border)'; });
+  });
+});
+
+// ── EVENTS ─────────────────────────────────────────────────────
+['searchInput','durumFilter','pozFilter','lokFilter','geceFilter','evrakFilter']
+  .forEach(id=>document.getElementById(id).addEventListener('input',applyFilters));
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeModalDirect();closeFormModalDirect();closeConfirm();}
+});
+
+// ── INIT ───────────────────────────────────────────────────────
+refreshAll();
+</script>
+</body>
+</html>
